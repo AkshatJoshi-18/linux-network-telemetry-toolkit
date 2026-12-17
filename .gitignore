@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+
+# Diagnostic reports & local env
+netdiag-report-*.json
+.env
+*.log
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/

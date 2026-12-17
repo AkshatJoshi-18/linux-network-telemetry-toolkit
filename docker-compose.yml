@@ -1,0 +1,105 @@
+services:
+  node-1:
+    build:
+      context: ./agent
+      dockerfile: Dockerfile
+    container_name: telemetry-node-1
+    hostname: node-1
+    environment:
+      AGENT_NODE_NAME: node-1
+      SCRAPE_INTERVAL_SECONDS: "5"
+      PING_TARGETS: "node-2,iperf3-server"
+      PING_COUNT: "2"
+      PING_TIMEOUT_SECONDS: "2"
+      LOG_LEVEL: INFO
+    ports:
+      - "8001:8000"
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    restart: unless-stopped
+    networks:
+      - telemetry-net
+
+  node-2:
+    build:
+      context: ./agent
+      dockerfile: Dockerfile
+    container_name: telemetry-node-2
+    hostname: node-2
+    environment:
+      AGENT_NODE_NAME: node-2
+      SCRAPE_INTERVAL_SECONDS: "5"
+      PING_TARGETS: "node-1,iperf3-server"
+      PING_COUNT: "2"
+      PING_TIMEOUT_SECONDS: "2"
+      LOG_LEVEL: INFO
+    ports:
+      - "8002:8000"
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    restart: unless-stopped
+    networks:
+      - telemetry-net
+
+  iperf3-server:
+    image: networkstatic/iperf3:latest
+    container_name: iperf3-server
+    hostname: iperf3-server
+    command: ["-s"]
+    ports:
+      - "5201:5201"
+    restart: unless-stopped
+    networks:
+      - telemetry-net
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: telemetry-prometheus
+    hostname: prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=7d"
+      - "--web.enable-lifecycle"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    depends_on:
+      - node-1
+      - node-2
+    restart: unless-stopped
+    networks:
+      - telemetry-net
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: telemetry-grafana
+    hostname: grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/provisioning/dashboards/network-telemetry.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    networks:
+      - telemetry-net
+
+volumes:
+  prometheus_data:
+  grafana_data:
+
+networks:
+  telemetry-net:
+    driver: bridge

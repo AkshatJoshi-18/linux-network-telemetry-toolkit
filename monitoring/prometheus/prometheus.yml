@@ -1,0 +1,21 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+  external_labels:
+    environment: local-lab
+    toolkit: linux-network-telemetry
+
+rule_files:
+  - /etc/prometheus/alert_rules.yml
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: linux-telemetry-agents
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["node-1:8000", "node-2:8000"]
+        labels:
+          fleet: simulated-linux-hosts

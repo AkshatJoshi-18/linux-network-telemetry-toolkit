@@ -1,0 +1,93 @@
+groups:
+  - name: linux_network_telemetry_alerts
+    interval: 5s
+    rules:
+      - alert: TelemetryAgentDown
+        expr: up{job="linux-telemetry-agents"} == 0
+        for: 15s
+        labels:
+          severity: critical
+          component: telemetry-agent
+        annotations:
+          summary: "Telemetry agent unreachable ({{ $labels.instance }})"
+          description: "Prometheus cannot scrape {{ $labels.instance }} for more than 15 seconds."
+
+      - alert: HighInterfacePacketDrops
+        expr: (rate(net_interface_rx_dropped_total[1m]) + rate(net_interface_tx_dropped_total[1m])) > 1
+        for: 15s
+        labels:
+          severity: warning
+          component: network-interface
+        annotations:
+          summary: "High packet drop rate on {{ $labels.node }} ({{ $labels.interface }})"
+          description: "Interface {{ $labels.interface }} on {{ $labels.node }} is dropping {{ printf \"%.2f\" $value }} packets/sec."
+
+      - alert: HighInterfaceErrors
+        expr: (rate(net_interface_rx_errors_total[1m]) + rate(net_interface_tx_errors_total[1m])) > 1
+        for: 30s
+        labels:
+          severity: warning
+          component: network-interface
+        annotations:
+          summary: "Interface errors detected on {{ $labels.node }} ({{ $labels.interface }})"
+          description: "Interface {{ $labels.interface }} on {{ $labels.node }} is reporting {{ printf \"%.2f\" $value }} errors/sec."
+
+      - alert: HighICMPPacketLoss
+        expr: net_ping_packet_loss_percent > 5
+        for: 15s
+        labels:
+          severity: critical
+          component: icmp-probe
+        annotations:
+          summary: "High ICMP packet loss from {{ $labels.node }} to {{ $labels.target }}"
+          description: "Packet loss from {{ $labels.node }} to {{ $labels.target }} is {{ printf \"%.1f\" $value }}% (threshold: 5%)."
+
+      - alert: PingTargetUnreachable
+        expr: net_ping_target_up == 0
+        for: 15s
+        labels:
+          severity: critical
+          component: icmp-probe
+        annotations:
+          summary: "Target {{ $labels.target }} unreachable from {{ $labels.node }}"
+          description: "ICMP probes from {{ $labels.node }} to {{ $labels.target }} have 100% packet loss."
+
+      - alert: HighNetworkLatency
+        expr: net_ping_latency_ms > 100
+        for: 15s
+        labels:
+          severity: warning
+          component: icmp-probe
+        annotations:
+          summary: "High network latency from {{ $labels.node }} to {{ $labels.target }}"
+          description: "Average ICMP RTT from {{ $labels.node }} to {{ $labels.target }} is {{ printf \"%.1f\" $value }}ms (threshold: 100ms)."
+
+      - alert: CriticalNetworkLatency
+        expr: net_ping_latency_ms > 250
+        for: 15s
+        labels:
+          severity: critical
+          component: icmp-probe
+        annotations:
+          summary: "Critical network latency from {{ $labels.node }} to {{ $labels.target }}"
+          description: "Average ICMP RTT from {{ $labels.node }} to {{ $labels.target }} is {{ printf \"%.1f\" $value }}ms (threshold: 250ms)."
+
+      - alert: ExcessiveTimeWaitSockets
+        expr: net_socket_states{state="TIME_WAIT"} > 500
+        for: 30s
+        labels:
+          severity: warning
+          component: tcp-stack
+        annotations:
+          summary: "Excessive TIME_WAIT sockets on {{ $labels.node }}"
+          description: "{{ $labels.node }} has {{ $value }} sockets in TIME_WAIT state (threshold: 500)."
+
+      - alert: HighCloseWaitSockets
+        expr: net_socket_states{state="CLOSE_WAIT"} > 100
+        for: 30s
+        labels:
+          severity: warning
+          component: tcp-stack
+        annotations:
+          summary: "High CLOSE_WAIT socket count on {{ $labels.node }}"
+          description: "{{ $labels.node }} has {{ $value }} sockets stuck in CLOSE_WAIT (potential socket leak)."
